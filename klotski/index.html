@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klotski in 81 moves</title>
+<meta name="claude:search" content="A step-by-step player for the shortest solution of the classic Klotski sliding-block puzzle, where a large 2×2 block must reach the exit at the bottom. Tap Next to watch each piece slide on a wooden board, with an arrow and outline showing the next move. Choose how moves are counted: 81, 90 or 116 steps. Also known as Hua Rong Dao, the Emperor puzzle or a block-escape puzzle.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly game coach, short and exact.
+   IDEA: the actual wooden puzzle tray, with a coach's chalk arrow on it.
+   PICTURE: the board itself, large, pieces sliding along the shown path.
+   COLOUR and TYPE: walnut tray, red emperor, lilac squares, violet accent from the game; Rubik.
+   LAYOUT: board and controls first; move list beside it on wide screens, below on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15121b);--ink:light-dark(#1d1a24,#f0ebf6);--mut:light-dark(#5f5a6b,#aaa3b7);--acc:light-dark(#6a4be0,#a48cff);--line:light-dark(#e7e2ef,#2d2837);--soft:light-dark(#f4f1fa,#1f1a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:800}
+.lede{margin:0 0 22px;color:var(--mut);max-width:62ch}
+.wrap{display:grid;gap:clamp(20px,4vw,48px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){.wrap{grid-template-columns:minmax(0,420px) minmax(0,1fr)}}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.seg button{flex:1 1 0;min-height:44px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;font:500 14px/1.2 inherit;padding:6px 8px;cursor:pointer}
+.seg button b{display:block;font-size:20px;font-weight:800}
+.seg button[aria-pressed=true]{border-color:var(--acc);background:var(--soft);color:var(--acc)}
+.tray{background:#8b5b33;padding:12px;border-radius:24px;box-shadow:0 14px 30px -14px #3b220d,inset 0 2px 0 #b07a4a,inset 0 -3px 0 #5d3a1d;width:min(100%,420px)}
+.board{position:relative;aspect-ratio:4/5;background:#ead9b6;border-radius:14px;background-image:linear-gradient(#dcc7a0 1px,transparent 1px),linear-gradient(90deg,#dcc7a0 1px,transparent 1px);background-size:25% 20%}
+.pc{position:absolute;left:calc(var(--x)*25%);top:calc(var(--y)*20%);width:calc(var(--w)*25%);height:calc(var(--h)*20%);padding:3px;transition:left .15s ease,top .15s ease}
+.instant .pc{transition:none}
+.pc i{display:grid;place-items:center;height:100%;border-radius:12px;font-style:normal;font-weight:800;font-size:clamp(15px,4.6vw,20px);border:2px solid rgba(70,40,20,.45);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(0,0,0,.14)}
+.t i{background:linear-gradient(160deg,#e2bf8f,#bf9160);color:#4d2f15}
+.h i{background:linear-gradient(160deg,#f3d595,#dbac5e);color:#5a3a0d}
+.s i{background:linear-gradient(160deg,#e6d9f2,#b9a3d8);color:#3c2a5a;border-color:rgba(70,50,110,.45)}
+.e i{background:linear-gradient(160deg,#f4a578,#d6574a);color:#4a120c;font-size:clamp(17px,5vw,22px);line-height:1.1;text-align:center}
+.e i small{display:block;font-size:11px;font-weight:700;letter-spacing:.02em}
+.pc.on i{border-color:#fff;box-shadow:0 0 0 4px var(--acc),inset 0 -5px 0 rgba(0,0,0,.14)}
+.ghost{position:absolute;padding:3px;pointer-events:none}
+.ghost span{display:block;height:100%;border:3px dashed var(--acc);border-radius:12px;background:color-mix(in srgb,var(--acc) 14%,transparent)}
+svg.arr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.exit{display:flex;flex-direction:column;align-items:center;margin-top:4px;color:#8b5b33;font-weight:800;font-size:14px}
+.exit::before{content:"";width:46%;height:10px;background:#8b5b33;border-radius:0 0 10px 10px;margin-top:-4px}
+:root[data-theme=dark] .exit,:root:not([data-theme=light]) .exit{color:light-dark(#8b5b33,#d1a27a)}
+.now{margin:18px 0 12px;min-height:76px}
+.now .n{font-size:14px;color:var(--mut)}
+.now .m{font-size:clamp(22px,4.5vw,30px);font-weight:800;line-height:1.15}
+.now .m em{font-style:normal;color:var(--acc);white-space:nowrap}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl button{min-height:48px;border-radius:14px;border:0;font:700 16px inherit;cursor:pointer;padding:0 16px}
+.ctl .go{flex:1;background:var(--acc);color:#fff}
+.ctl .bk{background:var(--soft);color:var(--ink);border:1.5px solid var(--line)}
+.ctl button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=range]{width:100%;margin:14px 0 4px;accent-color:var(--acc);height:28px}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 0}
+h2{font-size:20px;margin:0 0 4px}
+.list{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}
+.list button{width:100%;min-height:44px;display:flex;gap:8px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 10px;font:14px/1.2 inherit;cursor:pointer}
+.list button span{color:var(--mut);font-size:13px;width:2.2em;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.list button.done{opacity:.5}
+.list button.cur{border-color:var(--acc);background:var(--soft);font-weight:700;opacity:1}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
+@media(prefers-reduced-motion:reduce){.pc{transition:none}}
+</style></head><body>
+<main class="band">
+<h1>Klotski: the emperor escapes in 81 moves</h1>
+<p class="lede">This is the shortest possible solution for your starting layout, worked out by searching every reachable position. Tap <b>Next</b> and copy each slide onto your board. The outlined piece moves next, and the arrow shows where it goes.</p>
+<div class="wrap">
+<section aria-label="Board">
+<div class="seg" role="group" aria-label="How your game counts moves">
+<button data-m="any" aria-pressed="true"><b>81</b>one piece, any path</button>
+<button data-m="line" aria-pressed="false"><b>90</b>straight slides</button>
+<button data-m="cell" aria-pressed="false"><b>116</b>one square each</button>
+</div>
+<div class="tray"><div class="board" id="board"></div></div>
+<div class="exit">exit ↓</div>
+<div class="now" aria-live="polite"><div class="n" id="n"></div><div class="m" id="m"></div></div>
+<div class="ctl">
+<button class="bk" id="first" aria-label="Back to start">⟲</button>
+<button class="bk" id="prev">‹ Back</button>
+<button class="go" id="next">Next ›</button>
+</div>
+<input type="range" id="sl" min="0" value="0" aria-label="Jump to move">
+<p class="hint">Keyboard: ← and → step through the moves.</p>
+</section>
+<section aria-label="All moves">
+<h2 id="lt">All moves</h2>
+<p class="hint">Tap a move to jump to the position just before it. Pieces keep the names shown on the board.</p>
+<div class="key"><span>皇 Emperor</span><span>1–4 tall blocks</span><span>Bar = the wide block</span><span>a–d small squares</span></div>
+<ol class="list" id="list"></ol>
+</section>
+</div>
+</main>
+<script>
+{
+const SOL={"any": "aD dL 4D HR 3R cU aL 3D HLL bUR dUU 3R cRD HD dLL bLL 3U 4U cRR aRR HD bDL 3L 4L 2DD ER 1R dUU bUU 3L 1DD EL 2UU 4R aUU cLU HRR 1D 3D aLL ED dRR bUR aUU 3UU 1L cLD ED dDL 2L 4UU ER dD bD aR 3U 1U cL dDD EL 4DD 2R aR bR 3R 1UU EL bDD aDD 2L 4UU bRU HU dRR cRR ED aLL bLL HU cUR ER", "line": "aD dL 4D HR 3R cU aL 3D HLL bU bR dUU 3R aR cD HD dLL bLL 3U 4U aRR cRR HD bD bL 3L 4L 2DD ER 1R dUU bUU 3L 1DD EL 2UU 4R cUU aL aU HRR 1D 3D cLL ED dRR bU bR cUU 3UU 1L aL aD ED bD dL 2L 4UU ER bD dD cR 3U 1U aL bDD EL 4DD 2R cR dR 3R 1UU EL dDD cDD 2L 4UU cR dU HU bRR aRR ED dLL cLL HU aU aR ER", "cell": "cR 3D HL bU dL 4D bR HR 3U cL dL 4L bD HR aU bD dU cR 3D aL HL 2D 2D ER 1R aU 3U aU 3U cL dL 4L bL 2D HR 4U bU cR cR 4D 1D aR 3U dU 4L 1D 1D dR dU HL 2U HL cR bD 2L cU bR 2D HR 3D HR 1U aL dU 1U 2L bL cD HD ED dR aR 3U 4U dR aR 1U 2U bL bL cL cL HD ED aD aR 1R 2U 2U EL aD aD dD dD 1R 2R 3R 4U 4U EL aL aU HU cR bR cR bR ED aL aL dL dL HU bU bR ER"};
+const P={E:[2,2,1,0,'e','皇<small>Emperor</small>','Emperor'],'1':[1,2,0,0,'t','1','Tall 1'],'2':[1,2,3,0,'t','2','Tall 2'],'3':[1,2,0,2,'t','3','Tall 3'],'4':[1,2,3,2,'t','4','Tall 4'],H:[2,1,1,2,'h','Bar','Bar'],a:[1,1,1,3,'s','a','Square a'],b:[1,1,2,3,'s','b','Square b'],c:[1,1,0,4,'s','c','Square c'],d:[1,1,3,4,'s','d','Square d']};
+const V={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]},AR={U:'↑',D:'↓',L:'←',R:'→'},WD={U:'up',D:'down',L:'left',R:'right'};
+const board=document.getElementById('board'),$=id=>document.getElementById(id);
+const els={};
+for(const k in P){const [w,h,x,y,c,l]=P[k];const d=document.createElement('div');d.className='pc '+c;d.style.cssText=`--w:${w};--h:${h}`;d.innerHTML=`<i>${l}</i>`;board.appendChild(d);els[k]=d}
+const ghost=document.createElement('div');ghost.className='ghost';ghost.innerHTML='<span></span>';board.appendChild(ghost);
+const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('class','arr');svg.setAttribute('viewBox','0 0 400 500');board.appendChild(svg);
+let mode='any',sol=[],states=[],step=0,tok=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function build(){
+  sol=SOL[mode].split(' ').map(s=>[s[0],s.slice(1).split('')]);
+  let st={};for(const k in P)st[k]=[P[k][2],P[k][3]];states=[st];
+  for(const [p,ds] of sol){st={...st};let [x,y]=st[p];for(const d of ds){x+=V[d][0];y+=V[d][1]}st[p]=[x,y];states.push(st)}
+  $('sl').max=sol.length;$('lt').textContent=`All ${sol.length} moves`;
+  $('list').innerHTML=sol.map(([p,ds],i)=>`<li><button data-i="${i}"><span>${i+1}</span>${P[p][6]} ${ds.map(d=>AR[d]).join('')}</button></li>`).join('');
+}
+function words(ds){const g=[];for(const d of ds){if(g.length&&g[g.length-1][0]===d)g[g.length-1][1]++;else g.push([d,1])}
+  return g.map(([d,n])=>WD[d]+(n>1?' '+n:'')).join(', then ')}
+function place(st){for(const k in st){els[k].style.setProperty('--x',st[k][0]);els[k].style.setProperty('--y',st[k][1])}}
+function instant(st){board.classList.add('instant');place(st);void board.offsetWidth;board.classList.remove('instant')}
+function overlay(show){
+  for(const k in els)els[k].classList.remove('on');svg.innerHTML='';ghost.style.display='none';
+  if(!show||step>=sol.length)return;
+  const [p,ds]=sol[step],[w,h]=P[p],[x0,y0]=states[step][p],[x1,y1]=states[step+1][p];
+  els[p].classList.add('on');
+  Object.assign(ghost.style,{display:'block',left:x1*25+'%',top:y1*20+'%',width:w*25+'%',height:h*20+'%'});
+  let cx=(x0+w/2)*100,cy=(y0+h/2)*100;const pts=[[cx,cy]];for(const d of ds){cx+=V[d][0]*100;cy+=V[d][1]*100;pts.push([cx,cy])}
+  const L=pts.length-1,[ax,ay]=pts[L-1],[bx,by]=pts[L],ux=Math.sign(bx-ax),uy=Math.sign(by-ay);pts[L]=[bx-ux*14,by-uy*14];
+  const pl=pts.map(q=>q.join(',')).join(' ');
+  const tip=[[bx+ux*8,by+uy*8],[bx-ux*22-uy*20,by-uy*22-ux*20],[bx-ux*22+uy*20,by-uy*22+ux*20]].map(q=>q.join(',')).join(' ');
+  svg.innerHTML=`<polyline points="${pl}" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><polyline points="${pl}" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><polygon points="${tip}" fill="var(--acc)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="11" fill="var(--acc)" stroke="#fff" stroke-width="5"/>`;
+}
+function ui(){
+  const N=sol.length;$('sl').value=step;$('prev').disabled=$('first').disabled=step===0;$('next').disabled=step>=N;
+  if(step<N){const [p,ds]=sol[step];$('n').textContent=`Move ${step+1} of ${N}`;$('m').innerHTML=`${P[p][6]} <em>${ds.map(d=>AR[d]).join(' ')}</em><div class="hint" style="font-size:15px;font-weight:400">${words(ds)}</div>`}
+  else{$('n').textContent=`Done in ${N} moves`;$('m').innerHTML='The emperor is at the exit. <em>Solved!</em>'}
+  for(const b of $('list').querySelectorAll('button')){const i=+b.dataset.i;b.className=i<step?'done':i===step?'cur':''}
+}
+function jump(i){tok++;step=Math.max(0,Math.min(sol.length,i));instant(states[step]);overlay(true);ui()}
+async function next(){
+  if(step>=sol.length)return;const t=++tok;const from=states[step];const [p,ds]=sol[step];
+  instant(from);overlay(false);step++;ui();
+  let [x,y]=from[p];
+  for(const d of ds){x+=V[d][0];y+=V[d][1];els[p].style.setProperty('--x',x);els[p].style.setProperty('--y',y);await sleep(reduce?0:170);if(t!==tok)return}
+  overlay(true);
+}
+$('next').onclick=next;$('prev').onclick=()=>jump(step-1);$('first').onclick=()=>jump(0);
+$('sl').oninput=e=>jump(+e.target.value);
+$('list').onclick=e=>{const b=e.target.closest('button');if(b)jump(+b.dataset.i)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();jump(step-1)}});
+for(const b of document.querySelectorAll('.seg button'))b.onclick=()=>{mode=b.dataset.m;for(const o of document.querySelectorAll('.seg button'))o.setAttribute('aria-pressed',o===b);build();jump(0)};
+build();jump(0);
+}
+</script>
+</body></html>
